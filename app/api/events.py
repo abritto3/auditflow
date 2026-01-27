@@ -89,3 +89,23 @@ def list_events(
     ]
 
     return Page(items=items, limit=limit, offset=offset, total=total)
+
+@router.get("/{event_id}", response_model=AuditEventRead)
+def get_event(event_id: str, db: Session = Depends(get_db)):
+    row = db.query(AuditEvent).filter(AuditEvent.id == event_id).one_or_none()
+    if not row:
+        raise HTTPException(status_code=404, detail="Event not found")
+
+    return AuditEventRead(
+        id=str(row.id),
+        idempotency_key=row.idempotency_key,
+        actor_id=row.actor_id,
+        action=row.action,
+        entity_type=row.entity_type,
+        entity_id=row.entity_id,
+        payload=row.payload,
+        created_at=row.created_at,
+        source_ip=row.source_ip,
+        user_agent=row.user_agent,
+    )
+

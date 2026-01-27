@@ -1,15 +1,16 @@
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
+from sqlalchemy import desc
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
-from app.api.schemas import AuditEventIn, AuditEventOut
-from app.db.models import AuditEvent
-from app.db.session import get_db
-
-from sqlalchemy import desc
 from app.api.pagination import Page
-from app.api.schemas import AuditEventRead
-
+from app.api.schemas import (
+    AuditEventIn,
+    AuditEventOut,
+    AuditEventRead,
+)
+from app.db.models import AuditEvent, OutboxEvent
+from app.db.session import get_db
 
 router = APIRouter(prefix="/v1/events", tags=["events"])
 
@@ -21,6 +22,14 @@ def ingest_event(
     db: Session = Depends(get_db),
     idempotency_key: str = Header(..., alias="Idempotency-Key"),
 ):
+    """
+    Ingest an audit event in an idempotent way.
+
+    Outbox pattern:
+    - We write the AuditEvent + OutboxEvent in the same DB transaction.
+    - A background worker later processes OutboxEvent rows.
+    """
+
     event = AuditEvent(
         idempotency_key=idempotency_key,
         actor_id=payload.actor_id,
@@ -32,21 +41,43 @@ def ingest_event(
         user_agent=request.headers.get("user-agent"),
     )
 
+    # IMPORTANT:
+    # event.id exists immediately because the model uses default=uuid.uuid4 on the Python side.
+    outbox = OutboxEvent(
+        topic="audit_event.created",
+        event_id=event.id,
+        payload={
+            "id": str(event.id),
+            "actor_id": payload.actor_id,
+            "action": payload.action,
+            "entity_type": payload.entity_type,
+            "entity_id": payload.entity_id,
+        },
+    )
+
     db.add(event)
+    db.add(outbox)
+
     try:
         db.commit()
     except IntegrityError:
+        # Most likely: idempotency_key already exists (unique constraint)
         db.rollback()
-        # already ingested with same idempotency key — return existing
+
         existing = (
             db.query(AuditEvent).filter(AuditEvent.idempotency_key == idempotency_key).one_or_none()
         )
         if not existing:
             raise HTTPException(status_code=409, detail="Idempotency conflict")
+
+        # NOTE:
+        # We do NOT create a new outbox row here.
+        # The original request already created one.
         return AuditEventOut(id=str(existing.id), idempotency_key=existing.idempotency_key)
 
     db.refresh(event)
     return AuditEventOut(id=str(event.id), idempotency_key=event.idempotency_key)
+
 
 @router.get("", response_model=Page)
 def list_events(
@@ -90,6 +121,7 @@ def list_events(
 
     return Page(items=items, limit=limit, offset=offset, total=total)
 
+
 @router.get("/{event_id}", response_model=AuditEventRead)
 def get_event(event_id: str, db: Session = Depends(get_db)):
     row = db.query(AuditEvent).filter(AuditEvent.id == event_id).one_or_none()
@@ -108,4 +140,3 @@ def get_event(event_id: str, db: Session = Depends(get_db)):
         source_ip=row.source_ip,
         user_agent=row.user_agent,
     )
-

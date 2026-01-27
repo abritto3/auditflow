@@ -1,5 +1,20 @@
 from pydantic import BaseModel, Field
 
+from datetime import datetime
+from typing import Any
+
+class AuditEventRead(BaseModel):
+    id: str
+    idempotency_key: str
+    actor_id: str
+    action: str
+    entity_type: str
+    entity_id: str
+    payload: dict[str, Any]
+    created_at: datetime
+    source_ip: str | None = None
+    user_agent: str | None = None
+
 
 class AuditEventIn(BaseModel):
     actor_id: str = Field(min_length=1, max_length=64)

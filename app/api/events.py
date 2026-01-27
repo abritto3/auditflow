@@ -6,6 +6,11 @@ from app.api.schemas import AuditEventIn, AuditEventOut
 from app.db.models import AuditEvent
 from app.db.session import get_db
 
+from sqlalchemy import desc
+from app.api.pagination import Page
+from app.api.schemas import AuditEventRead
+
+
 router = APIRouter(prefix="/v1/events", tags=["events"])
 
 
@@ -42,3 +47,45 @@ def ingest_event(
 
     db.refresh(event)
     return AuditEventOut(id=str(event.id), idempotency_key=event.idempotency_key)
+
+@router.get("", response_model=Page)
+def list_events(
+    db: Session = Depends(get_db),
+    actor_id: str | None = None,
+    action: str | None = None,
+    entity_type: str | None = None,
+    entity_id: str | None = None,
+    limit: int = 50,
+    offset: int = 0,
+):
+    q = db.query(AuditEvent)
+
+    if actor_id:
+        q = q.filter(AuditEvent.actor_id == actor_id)
+    if action:
+        q = q.filter(AuditEvent.action == action)
+    if entity_type:
+        q = q.filter(AuditEvent.entity_type == entity_type)
+    if entity_id:
+        q = q.filter(AuditEvent.entity_id == entity_id)
+
+    total = q.count()
+    rows = q.order_by(desc(AuditEvent.created_at)).limit(limit).offset(offset).all()
+
+    items = [
+        AuditEventRead(
+            id=str(r.id),
+            idempotency_key=r.idempotency_key,
+            actor_id=r.actor_id,
+            action=r.action,
+            entity_type=r.entity_type,
+            entity_id=r.entity_id,
+            payload=r.payload,
+            created_at=r.created_at,
+            source_ip=r.source_ip,
+            user_agent=r.user_agent,
+        )
+        for r in rows
+    ]
+
+    return Page(items=items, limit=limit, offset=offset, total=total)

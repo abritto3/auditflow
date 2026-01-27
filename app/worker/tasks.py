@@ -3,6 +3,8 @@ from datetime import datetime
 from celery import shared_task
 from sqlalchemy.orm import Session
 
+from sqlalchemy import text
+
 from app.db.session import SessionLocal
 from app.db.models import OutboxEvent
 
@@ -35,3 +37,14 @@ def process_outbox(self):
         return {"processed": len(rows)}
     finally:
         db.close()
+        
+@shared_task
+def refresh_materialized_views():
+    db: Session = SessionLocal()
+    try:
+        db.execute(text("REFRESH MATERIALIZED VIEW CONCURRENTLY audit_event_daily_counts;"))
+        db.commit()
+        return {"refreshed": ["audit_event_daily_counts"]}
+    finally:
+        db.close()
+

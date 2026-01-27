@@ -3,6 +3,7 @@ from sqlalchemy import desc
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
+from app.core.metrics import metrics
 from app.api.pagination import Page
 from app.api.schemas import (
     AuditEventIn,
@@ -57,6 +58,8 @@ def ingest_event(
 
     db.add(event)
     db.add(outbox)
+    metrics.inc_events(1)
+    metrics.inc_outbox(1)
 
     try:
         db.commit()

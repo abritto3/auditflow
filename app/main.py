@@ -6,6 +6,9 @@ from app.core.config import settings
 from app.core.logging import setup_logging
 from app.core.middleware import RequestIdMiddleware
 from app.db.session import engine
+from fastapi.responses import PlainTextResponse
+from app.core.metrics import metrics
+
 
 
 def create_app() -> FastAPI:
@@ -25,6 +28,10 @@ def create_app() -> FastAPI:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         return {"status": "ok"}
+    
+    @app.get("/metrics", response_class=PlainTextResponse)
+    def prometheus_metrics():
+        return metrics.render()
 
     return app
 

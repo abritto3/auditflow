@@ -10,8 +10,11 @@ from app.db.session import engine
 from fastapi.responses import PlainTextResponse
 from app.core.metrics import metrics
 from app.api.exports import router as exports_router
+from app.api.alerts import router as alerts_router
+
 
 app.include_router(exports_router)
+app.include_router(alerts_router)
 
 
 def create_app() -> FastAPI:

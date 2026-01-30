@@ -1,0 +1,12 @@
+rules:
+  - id: alert-on-role-change
+    match:
+      action: "change_role"
+    severity: "high"
+    message: "Role changed for an entity"
+
+  - id: alert-on-password-reset
+    match:
+      action: "reset_password"
+    severity: "medium"
+    message: "Password reset event detected"

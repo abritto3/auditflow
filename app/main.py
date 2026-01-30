@@ -9,7 +9,9 @@ from app.core.middleware import RequestIdMiddleware
 from app.db.session import engine
 from fastapi.responses import PlainTextResponse
 from app.core.metrics import metrics
+from app.api.exports import router as exports_router
 
+app.include_router(exports_router)
 
 
 def create_app() -> FastAPI:

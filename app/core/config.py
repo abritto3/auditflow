@@ -8,5 +8,5 @@ class Settings(BaseSettings):
     database_url: str = "postgresql+psycopg://auditflow:auditflow@localhost:5432/auditflow"
     redis_url: str = "redis://localhost:6379/0"
 
-
+rate_limit_per_minute: int = 60
 settings = Settings()

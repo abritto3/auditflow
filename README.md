@@ -89,6 +89,18 @@ Celery worker
 
 ---
 
+### Trade-offs and future work
+
+- Postgres used instead of Kafka for simplicity
+
+- Redis-based rate limiting could be extended to user/API-key level
+
+- Rule engine could support more complex conditions
+
+- OpenSearch could replace Postgres FTS at scale
+
+---
+
 ## Running locally (Windows / PowerShell)
 
 ```powershell
@@ -141,14 +153,4 @@ Export
 
 /v1/exports/events?format=parquet
 
-
-## Trade-offs and future work
-
-- Postgres used instead of Kafka for simplicity
-
-- Redis-based rate limiting could be extended to user/API-key level
-
-- Rule engine could support more complex conditions
-
-- OpenSearch could replace Postgres FTS at scale
 

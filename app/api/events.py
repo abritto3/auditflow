@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy import desc
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-
+from sqlalchemy import text
 from app.core.metrics import metrics
 from app.api.pagination import Page
 from app.api.schemas import (
@@ -123,6 +123,80 @@ def list_events(
     ]
 
     return Page(items=items, limit=limit, offset=offset, total=total)
+
+@router.get("/search", response_model=Page)
+def search_events(
+    q: str,
+    db: Session = Depends(get_db),
+    limit: int = 50,
+    offset: int = 0,
+):
+    # websearch_to_tsquery supports plain search strings better than to_tsquery
+    count_row = db.execute(
+        text(
+            """
+            SELECT count(*)::int AS total
+            FROM audit_events
+            WHERE to_tsvector(
+              'english',
+              coalesce(actor_id,'') || ' ' ||
+              coalesce(action,'') || ' ' ||
+              coalesce(entity_type,'') || ' ' ||
+              coalesce(entity_id,'') || ' ' ||
+              coalesce(payload::text,'')
+            ) @@ websearch_to_tsquery('english', :q);
+            """
+        ),
+        {"q": q},
+    ).mappings().one()
+
+    rows = db.execute(
+        text(
+            """
+            SELECT
+              id::text,
+              idempotency_key,
+              actor_id,
+              action,
+              entity_type,
+              entity_id,
+              payload,
+              created_at,
+              source_ip,
+              user_agent
+            FROM audit_events
+            WHERE to_tsvector(
+              'english',
+              coalesce(actor_id,'') || ' ' ||
+              coalesce(action,'') || ' ' ||
+              coalesce(entity_type,'') || ' ' ||
+              coalesce(entity_id,'') || ' ' ||
+              coalesce(payload::text,'')
+            ) @@ websearch_to_tsquery('english', :q)
+            ORDER BY created_at DESC
+            LIMIT :limit OFFSET :offset;
+            """
+        ),
+        {"q": q, "limit": limit, "offset": offset},
+    ).mappings().all()
+
+    items = [
+        AuditEventRead(
+            id=r["id"],
+            idempotency_key=r["idempotency_key"],
+            actor_id=r["actor_id"],
+            action=r["action"],
+            entity_type=r["entity_type"],
+            entity_id=r["entity_id"],
+            payload=r["payload"],
+            created_at=r["created_at"],
+            source_ip=r["source_ip"],
+            user_agent=r["user_agent"],
+        )
+        for r in rows
+    ]
+
+    return Page(items=items, limit=limit, offset=offset, total=count_row["total"])
 
 
 @router.get("/{event_id}", response_model=AuditEventRead)

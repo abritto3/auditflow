@@ -14,8 +14,7 @@ from app.api.alerts import router as alerts_router
 from app.core.middleware_rate_limit import RateLimitMiddleware
 
 
-app.include_router(exports_router)
-app.include_router(alerts_router)
+
 
 
 
@@ -25,7 +24,9 @@ def create_app() -> FastAPI:
     app = FastAPI(title="AuditFlow", version="0.1.0")
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(RateLimitMiddleware)
-
+    
+    app.include_router(exports_router)
+    app.include_router(alerts_router)
     app.include_router(events_router)
     app.include_router(analytics_router)
 

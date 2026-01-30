@@ -1,15 +1,13 @@
+from uuid import UUID
+
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
-from sqlalchemy import desc
+from sqlalchemy import desc, text
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from sqlalchemy import text
-from app.core.metrics import metrics
+
 from app.api.pagination import Page
-from app.api.schemas import (
-    AuditEventIn,
-    AuditEventOut,
-    AuditEventRead,
-)
+from app.api.schemas import AuditEventIn, AuditEventOut, AuditEventRead
+from app.core.metrics import metrics
 from app.db.models import AuditEvent, OutboxEvent
 from app.db.session import get_db
 
@@ -30,7 +28,6 @@ def ingest_event(
     - We write the AuditEvent + OutboxEvent in the same DB transaction.
     - A background worker later processes OutboxEvent rows.
     """
-
     event = AuditEvent(
         idempotency_key=idempotency_key,
         actor_id=payload.actor_id,
@@ -42,8 +39,6 @@ def ingest_event(
         user_agent=request.headers.get("user-agent"),
     )
 
-    # IMPORTANT:
-    # event.id exists immediately because the model uses default=uuid.uuid4 on the Python side.
     outbox = OutboxEvent(
         topic="audit_event.created",
         event_id=event.id,
@@ -64,7 +59,6 @@ def ingest_event(
     try:
         db.commit()
     except IntegrityError:
-        # Most likely: idempotency_key already exists (unique constraint)
         db.rollback()
 
         existing = (
@@ -73,9 +67,7 @@ def ingest_event(
         if not existing:
             raise HTTPException(status_code=409, detail="Idempotency conflict")
 
-        # NOTE:
-        # We do NOT create a new outbox row here.
-        # The original request already created one.
+        
         return AuditEventOut(id=str(existing.id), idempotency_key=existing.idempotency_key)
 
     db.refresh(event)
@@ -124,6 +116,7 @@ def list_events(
 
     return Page(items=items, limit=limit, offset=offset, total=total)
 
+
 @router.get("/search", response_model=Page)
 def search_events(
     q: str,
@@ -132,53 +125,61 @@ def search_events(
     offset: int = 0,
 ):
     # websearch_to_tsquery supports plain search strings better than to_tsquery
-    count_row = db.execute(
-        text(
-            """
-            SELECT count(*)::int AS total
-            FROM audit_events
-            WHERE to_tsvector(
-              'english',
-              coalesce(actor_id,'') || ' ' ||
-              coalesce(action,'') || ' ' ||
-              coalesce(entity_type,'') || ' ' ||
-              coalesce(entity_id,'') || ' ' ||
-              coalesce(payload::text,'')
-            ) @@ websearch_to_tsquery('english', :q);
-            """
-        ),
-        {"q": q},
-    ).mappings().one()
+    count_row = (
+        db.execute(
+            text(
+                """
+                SELECT count(*)::int AS total
+                FROM audit_events
+                WHERE to_tsvector(
+                  'english',
+                  coalesce(actor_id,'') || ' ' ||
+                  coalesce(action,'') || ' ' ||
+                  coalesce(entity_type,'') || ' ' ||
+                  coalesce(entity_id,'') || ' ' ||
+                  coalesce(payload::text,'')
+                ) @@ websearch_to_tsquery('english', :q);
+                """
+            ),
+            {"q": q},
+        )
+        .mappings()
+        .one()
+    )
 
-    rows = db.execute(
-        text(
-            """
-            SELECT
-              id::text,
-              idempotency_key,
-              actor_id,
-              action,
-              entity_type,
-              entity_id,
-              payload,
-              created_at,
-              source_ip,
-              user_agent
-            FROM audit_events
-            WHERE to_tsvector(
-              'english',
-              coalesce(actor_id,'') || ' ' ||
-              coalesce(action,'') || ' ' ||
-              coalesce(entity_type,'') || ' ' ||
-              coalesce(entity_id,'') || ' ' ||
-              coalesce(payload::text,'')
-            ) @@ websearch_to_tsquery('english', :q)
-            ORDER BY created_at DESC
-            LIMIT :limit OFFSET :offset;
-            """
-        ),
-        {"q": q, "limit": limit, "offset": offset},
-    ).mappings().all()
+    rows = (
+        db.execute(
+            text(
+                """
+                SELECT
+                  id::text,
+                  idempotency_key,
+                  actor_id,
+                  action,
+                  entity_type,
+                  entity_id,
+                  payload,
+                  created_at,
+                  source_ip,
+                  user_agent
+                FROM audit_events
+                WHERE to_tsvector(
+                  'english',
+                  coalesce(actor_id,'') || ' ' ||
+                  coalesce(action,'') || ' ' ||
+                  coalesce(entity_type,'') || ' ' ||
+                  coalesce(entity_id,'') || ' ' ||
+                  coalesce(payload::text,'')
+                ) @@ websearch_to_tsquery('english', :q)
+                ORDER BY created_at DESC
+                LIMIT :limit OFFSET :offset;
+                """
+            ),
+            {"q": q, "limit": limit, "offset": offset},
+        )
+        .mappings()
+        .all()
+    )
 
     items = [
         AuditEventRead(
@@ -200,7 +201,7 @@ def search_events(
 
 
 @router.get("/{event_id}", response_model=AuditEventRead)
-def get_event(event_id: str, db: Session = Depends(get_db)):
+def get_event(event_id: UUID, db: Session = Depends(get_db)):
     row = db.query(AuditEvent).filter(AuditEvent.id == event_id).one_or_none()
     if not row:
         raise HTTPException(status_code=404, detail="Event not found")

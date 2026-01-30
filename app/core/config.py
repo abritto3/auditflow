@@ -9,4 +9,5 @@ class Settings(BaseSettings):
     redis_url: str = "redis://localhost:6379/0"
 
 rate_limit_per_minute: int = 60
+
 settings = Settings()

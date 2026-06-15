@@ -1,4 +1,4 @@
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Request
 from sqlalchemy import desc, text
@@ -28,7 +28,10 @@ def ingest_event(
     - We write the AuditEvent + OutboxEvent in the same DB transaction.
     - A background worker later processes OutboxEvent rows.
     """
+    event_id = uuid4()
+
     event = AuditEvent(
+        id=event_id,
         idempotency_key=idempotency_key,
         actor_id=payload.actor_id,
         action=payload.action,
@@ -41,9 +44,9 @@ def ingest_event(
 
     outbox = OutboxEvent(
         topic="audit_event.created",
-        event_id=event.id,
+        event_id=event_id,
         payload={
-            "id": str(event.id),
+            "id": str(event_id),
             "actor_id": payload.actor_id,
             "action": payload.action,
             "entity_type": payload.entity_type,
@@ -65,9 +68,8 @@ def ingest_event(
             db.query(AuditEvent).filter(AuditEvent.idempotency_key == idempotency_key).one_or_none()
         )
         if not existing:
-            raise HTTPException(status_code=409, detail="Idempotency conflict")
+            raise HTTPException(status_code=409, detail="Idempotency conflict") from None
 
-        
         return AuditEventOut(id=str(existing.id), idempotency_key=existing.idempotency_key)
 
     db.refresh(event)

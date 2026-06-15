@@ -26,17 +26,21 @@ def daily_actions(
         params["end"] = datetime.combine(end, datetime.min.time())
 
     where_sql = ("WHERE " + " AND ".join(where)) if where else ""
-    rows = db.execute(
-        text(
-            f"""
+    rows = (
+        db.execute(
+            text(
+                f"""
             SELECT day::date as day, action, event_count
             FROM audit_event_daily_counts
             {where_sql}
             ORDER BY day DESC, action ASC
             LIMIT 500;
             """
-        ),
-        params,
-    ).mappings().all()
+            ),
+            params,
+        )
+        .mappings()
+        .all()
+    )
 
     return {"items": list(rows)}

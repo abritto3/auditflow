@@ -58,7 +58,7 @@ def process_outbox(self):
                 # Track attempts and retry (simple approach for now)
                 row.attempts += 1
                 db.commit()
-                raise self.retry(exc=exc)
+                raise self.retry(exc=exc) from exc
 
         db.commit()
         return {"processed": len(rows)}

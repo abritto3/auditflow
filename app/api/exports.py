@@ -20,9 +20,10 @@ def export_events(
     format: str = Query("parquet", pattern="^(parquet|csv)$"),
     limit: int = Query(5000, ge=1, le=50000),
 ):
-    rows = db.execute(
-        text(
-            """
+    rows = (
+        db.execute(
+            text(
+                """
             SELECT
               id::text,
               idempotency_key,
@@ -38,9 +39,12 @@ def export_events(
             ORDER BY created_at DESC
             LIMIT :limit;
             """
-        ),
-        {"limit": limit},
-    ).mappings().all()
+            ),
+            {"limit": limit},
+        )
+        .mappings()
+        .all()
+    )
 
     df = pd.DataFrame(list(rows))
 

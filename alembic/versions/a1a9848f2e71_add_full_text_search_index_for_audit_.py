@@ -5,20 +5,17 @@ Revises: 5a8b5832673b
 Create Date: 2026-01-30 13:38:30.244713
 
 """
-from typing import Sequence, Union
+
+from collections.abc import Sequence
 
 from alembic import op
-import sqlalchemy as sa
-
 
 # revision identifiers, used by Alembic.
-revision: str = 'a1a9848f2e71'
-down_revision: Union[str, None] = '5a8b5832673b'
-branch_labels: Union[str, Sequence[str], None] = None
-depends_on: Union[str, Sequence[str], None] = None
+revision: str = "a1a9848f2e71"
+down_revision: str | None = "5a8b5832673b"
+branch_labels: str | Sequence[str] | None = None
+depends_on: str | Sequence[str] | None = None
 
-
-from alembic import op
 
 def upgrade():
     op.execute(
@@ -38,7 +35,6 @@ def upgrade():
         """
     )
 
+
 def downgrade():
     op.execute("DROP INDEX IF EXISTS idx_audit_events_fts;")
-
-

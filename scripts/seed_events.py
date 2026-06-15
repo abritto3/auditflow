@@ -3,9 +3,8 @@ import uuid
 
 from sqlalchemy.orm import Session
 
-from app.db.session import SessionLocal
 from app.db.models import AuditEvent
-
+from app.db.session import SessionLocal
 
 ACTIONS = ["login", "logout", "update_profile", "change_role", "reset_password"]
 ENTITY_TYPES = ["user", "org", "project"]

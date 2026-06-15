@@ -1,7 +1,7 @@
 from alembic import op
 
-revision = 'fcac76c44154'
-down_revision = 'd8a8e14bc6ea'
+revision = "fcac76c44154"
+down_revision = "d8a8e14bc6ea"
 branch_labels = None
 depends_on = None
 

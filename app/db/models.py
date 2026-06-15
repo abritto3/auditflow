@@ -1,14 +1,12 @@
 import uuid
 from datetime import datetime
 
-from sqlalchemy import DateTime, String, Text
+from sqlalchemy import Boolean, DateTime, Integer, String, Text
 from sqlalchemy.dialects.postgresql import JSONB, UUID
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
 
-from datetime import datetime
-from sqlalchemy import Boolean, DateTime, Integer
 
 class AuditEvent(Base):
     __tablename__ = "audit_events"
@@ -32,6 +30,7 @@ class AuditEvent(Base):
     # optional string to help investigations
     source_ip: Mapped[str | None] = mapped_column(Text, nullable=True)
     user_agent: Mapped[str | None] = mapped_column(Text, nullable=True)
+
 
 class OutboxEvent(Base):
     __tablename__ = "outbox_events"

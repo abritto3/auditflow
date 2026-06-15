@@ -65,9 +65,8 @@ def ingest_event(
             db.query(AuditEvent).filter(AuditEvent.idempotency_key == idempotency_key).one_or_none()
         )
         if not existing:
-            raise HTTPException(status_code=409, detail="Idempotency conflict")
+            raise HTTPException(status_code=409, detail="Idempotency conflict") from None
 
-        
         return AuditEventOut(id=str(existing.id), idempotency_key=existing.idempotency_key)
 
     db.refresh(event)

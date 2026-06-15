@@ -1,21 +1,17 @@
 from fastapi import FastAPI
+from fastapi.responses import PlainTextResponse
 from sqlalchemy import text
 
+from app.api.alerts import router as alerts_router
 from app.api.analytics import router as analytics_router
 from app.api.events import router as events_router
+from app.api.exports import router as exports_router
 from app.core.config import settings
 from app.core.logging import setup_logging
-from app.core.middleware import RequestIdMiddleware
-from app.db.session import engine
-from fastapi.responses import PlainTextResponse
 from app.core.metrics import metrics
-from app.api.exports import router as exports_router
-from app.api.alerts import router as alerts_router
+from app.core.middleware import RequestIdMiddleware
 from app.core.middleware_rate_limit import RateLimitMiddleware
-
-
-
-
+from app.db.session import engine
 
 
 def create_app() -> FastAPI:
@@ -24,7 +20,7 @@ def create_app() -> FastAPI:
     app = FastAPI(title="AuditFlow", version="0.1.0")
     app.add_middleware(RequestIdMiddleware)
     app.add_middleware(RateLimitMiddleware)
-    
+
     app.include_router(exports_router)
     app.include_router(alerts_router)
     app.include_router(events_router)
@@ -39,7 +35,7 @@ def create_app() -> FastAPI:
         with engine.connect() as conn:
             conn.execute(text("SELECT 1"))
         return {"status": "ok"}
-    
+
     @app.get("/metrics", response_class=PlainTextResponse)
     def prometheus_metrics():
         return metrics.render()
